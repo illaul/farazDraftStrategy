@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+@theme {
+  --color-vegas-gold: #c9a24b;
+  --color-vegas-gold-light: #e4c778;
+  --color-vegas-dark: #0b1220;
+  --color-vegas-panel: #111a2b;
+  --color-vegas-panel-light: #17233a;
+  --color-vegas-border: #223252;
+  --color-edge-positive: #34d399;
+  --color-edge-negative: #f87171;
+  --color-edge-neutral: #94a3b8;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background-color: var(--color-vegas-dark);
+  color: #e6edf7;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-vegas-dark);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-vegas-border);
+  border-radius: 999px;
+}
