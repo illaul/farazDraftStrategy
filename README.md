@@ -1,10 +1,16 @@
 # VegasDraft
 
-An NFL fantasy football auction-draft tool that compares **analyst consensus**
-against **Vegas odds** to flag players worth bidding above or below the
-"market" price, for a 12-team, $200-budget, half-PPR auction league.
+An NFL fantasy football tool that compares **analyst consensus** against
+**Vegas odds**, in two modes:
 
-For every rostered player it shows:
+- **Draft Board** — pre-season auction prep for a 12-team, $200-budget,
+  half-PPR league: flags players worth bidding above or below the "market"
+  price.
+- **Weekly Props** — in-season: compares this week's live Vegas player-prop
+  lines against the analyst panel's weekly numeric projections (same stat,
+  same units) to surface an Over/Under lean.
+
+For every rostered player the Draft Board shows:
 
 - **Analyst $ Value** — consensus auction value (what the market/other bidders
   will likely pay)
@@ -91,6 +97,38 @@ live market is available — never blocks the rest of the app.
 > `*_KEYS` arrays in that file, or adjusting the request URL, not touching the
 > blending math.
 
+## Weekly Props (in-season)
+
+Once the season starts, the **Weekly Props** page compares this week's Vegas
+player-prop lines against the analyst panel's numeric projections for the
+same players and stats — not ranks this time, actual values (e.g. "78.4 rush
+yards"), so the two sides are directly comparable in the same units. A pick
+only shows a lean (`Lean OVER`/`Lean UNDER`) once the gap between them clears
+a minimum size (`MIN_EDGE_ABSOLUTE`/`MIN_EDGE_PERCENT` in
+`src/lib/weeklyEdge.ts`); otherwise it's marked a toss-up so noise doesn't
+read as a signal.
+
+**This needs a paid tier you may not have yet.** Research this session
+confirmed:
+
+- **DraftKings and Bet365 have no public developer API at all** — no signup,
+  no key. Not usable here, and not worth building against unofficially
+  (breaks without warning, ToS risk).
+- **The Odds API** (the same provider already used for season futures) does
+  carry real weekly NFL player props during the season (Sept–Feb) — but only
+  on its **Business tier ($99/mo, 200k requests)**, which also adds
+  **Pinnacle** as a sharp-line anchor (widely considered the most accurate
+  book — highest limits, least public-money skew). The free/Professional
+  tiers don't include player props at all.
+- FantasyPros' weekly projections come from the same key/integration as the
+  draft panel — no extra cost beyond what you already have for the Draft
+  Board.
+
+The page is built to **degrade cleanly, not nag**: without the Business
+tier, it shows one clear banner explaining exactly what's missing and why,
+and does nothing else — it doesn't affect the Draft Board or any other page.
+The upgrade is entirely optional; the rest of the app works fully without it.
+
 ## The scoring math
 
 `src/lib/vbd.ts` implements a simplified value-based drafting (VBD) engine:
@@ -118,7 +156,9 @@ npm run dev
 not use an env file, you can also paste either key into the in-app
 **Settings** page; each is stored in `localStorage` only. The FantasyPros key
 is optional — without it, the app runs on the Fantasy Football Calculator
-fallback (or bundled sample data) automatically.
+fallback (or bundled sample data) automatically. The Odds API key works at
+any tier for the Draft Board; the **Weekly Props** page additionally needs
+the Business tier (see below) or it'll just show why it's inactive.
 
 ```bash
 npm run build      # production build to dist/
@@ -156,8 +196,21 @@ editable from the **Settings** page.
   like "Most Receiving Yards" may not be posted yet in the early offseason;
   the app handles an empty result gracefully, but coverage will improve
   closer to kickoff.
-- This tool is for draft-prep decision support only — it is not gambling
-  advice and isn't affiliated with any sportsbook.
+- **Weekly Props requires The Odds API Business tier ($99/mo)** — see above.
+  Without it, the Weekly Props page shows an explanatory banner and nothing
+  else; it doesn't degrade to a lesser data source the way the Draft Board
+  does, since there's no meaningful free equivalent for player-level lines.
+- **FantasyPros' weekly-projections endpoint/shape is an unverified guess**,
+  same caveat as the draft-rankings endpoint — if it falls back to
+  "consensus" instead of "panel" (shown right on the Weekly Props page), the
+  live response didn't carry a per-expert breakdown in a recognized shape;
+  check `extractStatValues`/`STAT_FIELD_KEYS` in `src/lib/fantasyPros.ts`.
+- **The weekly edge thresholds are a starting heuristic**, not a validated
+  betting model — tune `MIN_EDGE_ABSOLUTE`/`MIN_EDGE_PERCENT` in
+  `src/lib/weeklyEdge.ts` to taste.
+- This tool is for decision support only — it is not gambling advice and
+  isn't affiliated with any sportsbook. Betting real money carries real
+  financial risk; bet within your means.
 
 ## Project structure
 
@@ -166,15 +219,19 @@ src/
   types.ts              Core data types + default league settings
   data/samplePlayers.ts Bundled fallback player roster (tier 3)
   lib/
-    fantasyPros.ts        FantasyPros named-panel client + rank blending (tier 1)
+    fantasyPros.ts        FantasyPros named-panel client -- rank blending (draft)
+                            + weekly numeric projections (Weekly Props)
     analystData.ts        3-tier analyst fallback chain (FantasyPros -> FFC -> sample)
-    oddsApi.ts             The Odds API futures client
+    oddsApi.ts             The Odds API client -- season futures + weekly player props
+    weeklyEdge.ts            Matches Vegas weekly lines vs analyst weekly projections
     nameMatch.ts             Shared fuzzy name-matching (players + analysts)
     manualLines.ts            localStorage CRUD for manual sportsbook lines
     vbd.ts                     Value-based drafting $ engine
     scoring.ts                  Combines futures + manual lines into Vegas Score & $ edge
     apiKey.ts, leagueSettings.ts   Local persistence helpers
-  hooks/useDraftData.ts   Ties data sources + scoring together for the UI
+  hooks/
+    useDraftData.ts        Ties draft data sources + scoring together for the UI
+    useWeeklyProps.ts       Ties weekly props + projections + edges together
   components/             SignalBadge, EdgeBarChart
-  pages/                  DraftBoard, PlayerDetail, ManualLines, Settings
+  pages/                  DraftBoard, PlayerDetail, WeeklyProps, ManualLines, Settings
 ```

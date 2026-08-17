@@ -1,4 +1,4 @@
-import type { Position } from "../types";
+import type { ManualStatType, Position } from "../types";
 import { matchesPlayerName, normalizeName } from "./nameMatch";
 
 /**
@@ -246,4 +246,188 @@ export function blendExpertRanks(
   }
 
   return out;
+}
+
+// --- Weekly numeric projections ---------------------------------------------
+//
+// For the in-season weekly comparison, a rank isn't useful -- we need actual
+// projected stat values (e.g. "78.4 rush yards") to compare directly against
+// a Vegas O/U line in the same units. Ideally that's still our 3-analyst
+// panel, averaged numerically per stat; if the live response doesn't carry a
+// per-expert breakdown for projections the way it does for rankings (numeric
+// projections are often published as a single blended number rather than
+// per-analyst), this falls back to FantasyPros' own blended/consensus
+// projection instead -- and says so honestly rather than mislabeling it as
+// "the panel." Same unverified-from-sandbox caveat as everything else here.
+
+const STAT_FIELD_KEYS: Record<ManualStatType, string[]> = {
+  passing_yards: ["pass_yds", "passing_yards", "py"],
+  passing_tds: ["pass_tds", "passing_tds", "ptd"],
+  rushing_yards: ["rush_yds", "rushing_yards", "ry"],
+  rushing_tds: ["rush_tds", "rushing_tds", "rtd"],
+  receiving_yards: ["rec_yds", "receiving_yards", "recy"],
+  receiving_tds: ["rec_tds", "receiving_tds", "rectd"],
+  receptions: ["rec", "receptions", "rec_ct"],
+};
+
+const STAT_TYPES: ManualStatType[] = Object.keys(STAT_FIELD_KEYS) as ManualStatType[];
+
+export interface WeeklyProjectionRow {
+  name: string;
+  team: string;
+  position: Position;
+  statType: ManualStatType;
+  value: number;
+}
+
+export interface WeeklyProjectionsResult {
+  rows: WeeklyProjectionRow[];
+  source: "live" | "unavailable";
+  /** "panel" = averaged from our 3 named analysts; "consensus" = FantasyPros'
+   * own blended projection, used only because no per-expert breakdown was
+   * found for this endpoint. null when unavailable. */
+  basis: "panel" | "consensus" | null;
+  error?: string;
+}
+
+function extractStatValues(row: Record<string, unknown>): Partial<Record<ManualStatType, number>> {
+  const out: Partial<Record<ManualStatType, number>> = {};
+  for (const statType of STAT_TYPES) {
+    const value = firstNumberField(row, STAT_FIELD_KEYS[statType]);
+    if (value !== null && value > 0) out[statType] = value;
+  }
+  return out;
+}
+
+interface RawWeeklyRow {
+  name: string;
+  team: string;
+  position: Position;
+  playerRow: Record<string, unknown>;
+}
+
+async function fetchPositionProjections(
+  apiKey: string,
+  position: Position,
+  week: number,
+): Promise<RawWeeklyRow[]> {
+  const year = new Date().getFullYear();
+  const url = `${FANTASYPROS_BASE}/nfl/${year}/projections?week=${week}&position=${position}&scoring=HALF`;
+  const res = await fetch(url, { headers: { "x-api-key": apiKey } });
+  if (!res.ok) throw new Error(`FantasyPros projections request failed (${res.status}) for ${position}`);
+
+  const data: unknown = await res.json();
+  const playersRaw = Array.isArray(data)
+    ? data
+    : ((data as Record<string, unknown>)?.players ?? (data as Record<string, unknown>)?.projections ?? null);
+  if (!Array.isArray(playersRaw)) {
+    throw new Error(`FantasyPros projections response for ${position} had no recognizable players array`);
+  }
+
+  const out: RawWeeklyRow[] = [];
+  for (const rowUnknown of playersRaw) {
+    if (!rowUnknown || typeof rowUnknown !== "object") continue;
+    const playerRow = rowUnknown as Record<string, unknown>;
+    const name = firstStringField(playerRow, PLAYER_NAME_KEYS);
+    if (!name) continue;
+    const team = firstStringField(playerRow, PLAYER_TEAM_KEYS) ?? "FA";
+    out.push({ name, team, position, playerRow });
+  }
+  return out;
+}
+
+/** Fetches this week's projections for all 4 positions. Prefers averaging
+ * our 3-analyst panel; falls back to FantasyPros' consensus projection if no
+ * per-expert breakdown is found. Never throws. */
+export async function fetchFantasyProsWeeklyProjections(
+  apiKey: string,
+  week: number,
+): Promise<WeeklyProjectionsResult> {
+  if (!apiKey) {
+    return { rows: [], source: "unavailable", basis: null, error: "No API key configured" };
+  }
+  try {
+    const results = await Promise.allSettled(
+      POSITIONS.map((p) => fetchPositionProjections(apiKey, p, week)),
+    );
+    const rawRows = results
+      .filter((r): r is PromiseFulfilledResult<RawWeeklyRow[]> => r.status === "fulfilled")
+      .flatMap((r) => r.value);
+
+    if (rawRows.length === 0) {
+      const firstFailure = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+      const reason = firstFailure
+        ? firstFailure.reason instanceof Error
+          ? firstFailure.reason.message
+          : String(firstFailure.reason)
+        : "no players returned";
+      return {
+        rows: [],
+        source: "unavailable",
+        basis: null,
+        error: `FantasyPros weekly projections unavailable: ${reason}`,
+      };
+    }
+
+    // Does ANY row carry a per-expert breakdown matching our panel? Decide
+    // the basis once for the whole fetch so results read as one consistent
+    // story rather than flip-flopping row to row.
+    const anyPanelRow = rawRows.some((r) => findExpertArray(r.playerRow)?.some((e) => {
+      if (!e || typeof e !== "object") return false;
+      const name = firstStringField(e as Record<string, unknown>, EXPERT_NAME_KEYS);
+      return name ? matchTargetAnalyst(name) !== null : false;
+    }));
+
+    const rows: WeeklyProjectionRow[] = [];
+
+    if (anyPanelRow) {
+      for (const raw of rawRows) {
+        const expertArray = findExpertArray(raw.playerRow) ?? [];
+        const perStatValues: Partial<Record<ManualStatType, number[]>> = {};
+        for (const entryUnknown of expertArray) {
+          if (!entryUnknown || typeof entryUnknown !== "object") continue;
+          const entry = entryUnknown as Record<string, unknown>;
+          const expertName = firstStringField(entry, EXPERT_NAME_KEYS);
+          if (!expertName || !matchTargetAnalyst(expertName)) continue;
+          const values = extractStatValues(entry);
+          for (const [statType, value] of Object.entries(values) as [ManualStatType, number][]) {
+            const arr = perStatValues[statType] ?? [];
+            arr.push(value);
+            perStatValues[statType] = arr;
+          }
+        }
+        for (const [statType, values] of Object.entries(perStatValues) as [ManualStatType, number[]][]) {
+          rows.push({
+            name: raw.name,
+            team: raw.team,
+            position: raw.position,
+            statType,
+            value: values.reduce((a, b) => a + b, 0) / values.length,
+          });
+        }
+      }
+      return { rows, source: "live", basis: "panel" };
+    }
+
+    // Fall back to whatever blended projection FantasyPros publishes at the
+    // top level of the player row.
+    for (const raw of rawRows) {
+      const values = extractStatValues(raw.playerRow);
+      for (const [statType, value] of Object.entries(values) as [ManualStatType, number][]) {
+        rows.push({ name: raw.name, team: raw.team, position: raw.position, statType, value });
+      }
+    }
+
+    if (rows.length === 0) {
+      return {
+        rows: [],
+        source: "unavailable",
+        basis: null,
+        error: "FantasyPros projections response didn't include any recognizable stat fields",
+      };
+    }
+    return { rows, source: "live", basis: "consensus" };
+  } catch (err) {
+    return { rows: [], source: "unavailable", basis: null, error: err instanceof Error ? err.message : String(err) };
+  }
 }

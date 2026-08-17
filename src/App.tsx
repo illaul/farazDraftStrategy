@@ -1,18 +1,22 @@
 import { NavLink, Route, Routes } from "react-router-dom";
 import { useDraftData } from "./hooks/useDraftData";
+import { useWeeklyProps } from "./hooks/useWeeklyProps";
 import { DraftBoard } from "./pages/DraftBoard";
 import { PlayerDetail } from "./pages/PlayerDetail";
 import { ManualLines } from "./pages/ManualLines";
+import { WeeklyProps } from "./pages/WeeklyProps";
 import { Settings } from "./pages/Settings";
 
 const NAV_ITEMS = [
   { to: "/", label: "Draft Board", end: true },
+  { to: "/weekly-props", label: "Weekly Props", end: false },
   { to: "/manual-lines", label: "Manual Lines", end: false },
   { to: "/settings", label: "Settings", end: false },
 ];
 
 export default function App() {
   const data = useDraftData();
+  const weeklyData = useWeeklyProps();
 
   return (
     <div className="min-h-full">
@@ -47,6 +51,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<DraftBoard data={data} />} />
           <Route path="/player/:id" element={<PlayerDetail data={data} />} />
+          <Route path="/weekly-props" element={<WeeklyProps data={weeklyData} />} />
           <Route path="/manual-lines" element={<ManualLines data={data} />} />
           <Route path="/settings" element={<Settings data={data} />} />
         </Routes>
