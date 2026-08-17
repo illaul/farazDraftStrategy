@@ -1,4 +1,4 @@
-import type { LeagueSettings, Player, Position } from "../types";
+import type { CorePosition, LeagueSettings, Player } from "../types";
 import { SAMPLE_PLAYERS_BY_POSITION, sampleBye } from "../data/samplePlayers";
 import { computeAuctionValues } from "./vbd";
 import {
@@ -64,7 +64,7 @@ async function fetchFfc(format: string, teams: number, signal?: AbortSignal): Pr
   return data.players;
 }
 
-function normalizePosition(raw: string): Position | null {
+function normalizePosition(raw: string): CorePosition | null {
   const p = raw.toUpperCase();
   if (p === "QB" || p === "RB" || p === "WR" || p === "TE") return p;
   return null;
@@ -77,7 +77,7 @@ function slugId(name: string, position: string): string {
 /** Computes analystOverallRank + finalizes Player[] from a common raw shape,
  * shared by all three tiers so overall-rank math stays consistent. */
 function finalizePlayers(
-  raw: { id: string; name: string; team: string; position: Position; positionRank: number; bye: number }[],
+  raw: { id: string; name: string; team: string; position: CorePosition; positionRank: number; bye: number }[],
   values: Map<string, number>,
   isLiveData: boolean,
 ): Player[] {
@@ -99,8 +99,8 @@ function finalizePlayers(
 
 /** Builds Player[] from the bundled sample roster, values computed via VBD. */
 function buildSamplePlayers(league: LeagueSettings): Player[] {
-  const positions: Position[] = ["QB", "RB", "WR", "TE"];
-  const raw: { id: string; name: string; team: string; position: Position; positionRank: number; bye: number }[] =
+  const positions: CorePosition[] = ["QB", "RB", "WR", "TE"];
+  const raw: { id: string; name: string; team: string; position: CorePosition; positionRank: number; bye: number }[] =
     [];
 
   for (const position of positions) {
@@ -140,13 +140,13 @@ async function buildPlayersFromFfc(league: LeagueSettings): Promise<Player[]> {
     }
   }
 
-  const byPosition: Record<Position, FfcPlayer[]> = { QB: [], RB: [], WR: [], TE: [] };
+  const byPosition: Record<CorePosition, FfcPlayer[]> = { QB: [], RB: [], WR: [], TE: [] };
   for (const p of adpPlayers) {
     const pos = normalizePosition(p.position);
     if (!pos) continue;
     byPosition[pos].push(p);
   }
-  (Object.keys(byPosition) as Position[]).forEach((pos) => {
+  (Object.keys(byPosition) as CorePosition[]).forEach((pos) => {
     byPosition[pos].sort((a, b) => (a.adp ?? 999) - (b.adp ?? 999));
   });
 
@@ -154,13 +154,13 @@ async function buildPlayersFromFfc(league: LeagueSettings): Promise<Player[]> {
     id: string;
     name: string;
     team: string;
-    position: Position;
+    position: CorePosition;
     positionRank: number;
     bye: number;
     liveAuctionValue: number | null;
   }[] = [];
 
-  (Object.keys(byPosition) as Position[]).forEach((position) => {
+  (Object.keys(byPosition) as CorePosition[]).forEach((position) => {
     byPosition[position].forEach((p, idx) => {
       raw.push({
         id: slugId(p.name, position),
@@ -190,13 +190,21 @@ async function buildPlayersFromFfc(league: LeagueSettings): Promise<Player[]> {
 /** Tier 1: the 3-analyst FantasyPros panel, already fetched by the caller.
  * Returns null (rather than an empty array) if the blended result is too
  * small to be trustworthy -- see MIN_PLAYERS_FOR_LIVE_TIER in fantasyPros.ts. */
+const CORE_POSITIONS: CorePosition[] = ["QB", "RB", "WR", "TE"];
+function isCorePlayer(p: BlendedPlayerRank): p is BlendedPlayerRank & { position: CorePosition } {
+  return (CORE_POSITIONS as string[]).includes(p.position);
+}
+
 function buildPlayersFromFantasyPros(
   blended: BlendedPlayerRank[],
   league: LeagueSettings,
 ): Player[] | null {
-  if (blended.length < MIN_PLAYERS_FOR_LIVE_TIER) return null;
+  // fantasyPros.ts's fetch/blend also covers DST/K (see tiers.ts), which
+  // never enter this core QB/RB/WR/TE pipeline -- filter them back out here.
+  const corePlayers = blended.filter(isCorePlayer);
+  if (corePlayers.length < MIN_PLAYERS_FOR_LIVE_TIER) return null;
 
-  const raw = blended.map((p) => ({
+  const raw = corePlayers.map((p) => ({
     id: slugId(p.name, p.position),
     name: p.name,
     team: p.team,

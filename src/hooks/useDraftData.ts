@@ -3,6 +3,7 @@ import type { DraftEdge, FuturesMarket, LeagueSettings, ManualLine, Player, Vega
 import { fetchAnalystPlayers, type AnalystSource } from "../lib/analystData";
 import { fetchVegasFutures } from "../lib/oddsApi";
 import { computeVegasScoring } from "../lib/scoring";
+import { computeTiers, fetchDstKPlayers } from "../lib/tiers";
 import { loadManualLines } from "../lib/manualLines";
 import { getFantasyProsApiKey, getOddsApiKey } from "../lib/apiKey";
 import { loadLeagueSettings } from "../lib/leagueSettings";
@@ -18,6 +19,16 @@ export interface DraftDataState {
   manualLines: ManualLine[];
   breakdownByPlayer: Map<string, VegasScoreBreakdown>;
   edgesByPlayer: Map<string, DraftEdge>;
+
+  /** DST/K -- analyst-tier-only, see tiers.ts. Never enters `players` above. */
+  dstKPlayers: Player[];
+  dstKSource: AnalystSource | null;
+  dstKError: string | null;
+
+  /** Tier number (1 = best) per player id, spanning all 6 positions --
+   * QB/RB/WR/TE from `players`, DST/K from `dstKPlayers`. */
+  tierByPlayer: Map<string, number>;
+
   league: LeagueSettings;
   refresh: () => void;
   refreshManualLines: () => void;
@@ -33,6 +44,9 @@ export function useDraftData(): DraftDataState {
   const [vegasSource, setVegasSource] = useState<"live" | "unavailable" | null>(null);
   const [vegasError, setVegasError] = useState<string | null>(null);
   const [manualLines, setManualLines] = useState<ManualLine[]>(() => loadManualLines());
+  const [dstKPlayers, setDstKPlayers] = useState<Player[]>([]);
+  const [dstKSource, setDstKSource] = useState<AnalystSource | null>(null);
+  const [dstKError, setDstKError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
@@ -40,9 +54,10 @@ export function useDraftData(): DraftDataState {
     setLoading(true);
 
     (async () => {
-      const [analystResult, futuresResult] = await Promise.all([
+      const [analystResult, futuresResult, dstKResult] = await Promise.all([
         fetchAnalystPlayers(league, getFantasyProsApiKey()),
         fetchVegasFutures(getOddsApiKey()),
+        fetchDstKPlayers(getFantasyProsApiKey(), league),
       ]);
       if (cancelled) return;
 
@@ -53,6 +68,10 @@ export function useDraftData(): DraftDataState {
       setFuturesMarkets(futuresResult.markets);
       setVegasSource(futuresResult.source);
       setVegasError(futuresResult.error ?? null);
+
+      setDstKPlayers(dstKResult.players);
+      setDstKSource(dstKResult.source);
+      setDstKError(dstKResult.error ?? null);
 
       setLoading(false);
     })();
@@ -70,6 +89,15 @@ export function useDraftData(): DraftDataState {
     [players, futuresMarkets, manualLines, league],
   );
 
+  const tierByPlayer = useMemo(() => {
+    const all = [...players, ...dstKPlayers].map((p) => ({
+      id: p.id,
+      position: p.position,
+      value: p.analystAuctionValue,
+    }));
+    return computeTiers(all);
+  }, [players, dstKPlayers]);
+
   return {
     loading,
     players,
@@ -81,6 +109,10 @@ export function useDraftData(): DraftDataState {
     manualLines,
     breakdownByPlayer,
     edgesByPlayer,
+    dstKPlayers,
+    dstKSource,
+    dstKError,
+    tierByPlayer,
     league,
     refresh,
     refreshManualLines,

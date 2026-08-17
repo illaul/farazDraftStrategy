@@ -10,18 +10,40 @@ An NFL fantasy football tool that compares **analyst consensus** against
   lines against the analyst panel's weekly numeric projections (same stat,
   same units) to surface an Over/Under lean.
 
-For every rostered player the Draft Board shows:
+### Draft Board's three views
 
-- **Analyst $ Value** — consensus auction value (what the market/other bidders
-  will likely pay)
-- **Vegas $ Value** — an auction value derived from Vegas signals instead of
-  analyst opinion
-- **Edge $** — the difference. Positive means Vegas is more bullish than
-  analysts (a buy signal); negative means Vegas is more bearish (let the room
-  overpay, fade it)
-- **Suggested Max Bid** — a blended number: consensus price, nudged by half
-  of your edge, so you get a premium for conviction without chasing the full
-  jump to the Vegas number
+- **Edge View** (default) — the analyst-vs-Vegas comparison, QB/RB/WR/TE only:
+  - **Analyst $ Value** — consensus auction value (what the market/other
+    bidders will likely pay)
+  - **Vegas $ Value** — an auction value derived from Vegas signals instead
+    of analyst opinion
+  - **Edge $** — the difference. Positive means Vegas is more bullish than
+    analysts (a buy signal); negative means Vegas is more bearish (let the
+    room overpay, fade it)
+  - **Suggested Max Bid** — consensus price, nudged by half of your edge, so
+    you get a premium for conviction without chasing the full jump to the
+    Vegas number
+- **Tiers** — all 6 positions (QB/RB/WR/TE/DST/K), grouped into "Tier 1",
+  "Tier 2", ... by a real gap in $ value (`computeTiers` in
+  `src/lib/tiers.ts`), each showing the analyst $ value and, for QB/RB/WR/TE,
+  the Vegas rank and edge $ plugged in alongside so you can see how Vegas
+  rates players within the same analyst-defined tier. DST/K are
+  **analyst-only** here — see below for why.
+- **Vegas Rank** — QB/RB/WR/TE only, ranked purely by Vegas signal with zero
+  analyst input, for when you want to see what Vegas thinks completely
+  independent of consensus opinion.
+
+### Why DST and K are analyst-only
+
+Research this session found no reliable Vegas season-long signal for either
+position: no season-long field-goal market exists anywhere, and season-long
+DST sack/interception props aren't available through this app's Odds API
+integration (weekly in-season DST props do exist at sportsbooks, but that's
+a different, in-season-only signal — not wired up here). So DST/K get their
+own 3-tier analyst fallback chain (`fetchDstKPlayers` in `src/lib/tiers.ts`,
+same FantasyPros → FFC → sample pattern as the core pipeline) and appear
+only in the Tiers view, never in Edge View or Vegas Rank — there's nothing
+to compare them against.
 
 ## How the data works
 
@@ -144,6 +166,17 @@ weight) and manual-line data (60% weight, since it's player-specific rather
 than a blended award market) into one 0–100 Vegas Score per position, then
 feeds the resulting rank into the same VBD function.
 
+**DST/K use a separately-scoped budget.** `computeAuctionValues` assumes
+`players` is the FULL rosterable universe for the league's cap — calling it
+on a small subset (like just 64 DST/K candidates) would wrongly let that
+subset absorb the *entire* $2,400 pool, since it never reaches the assumed
+180-slot cutoff on its own. `computeDstKAuctionValues` in `src/lib/tiers.ts`
+scopes both the $ pool and the rosterable count down to DST/K's actual share
+of a roster (2 of ~15 slots, ≈$320 of the $2,400) before calling the same
+underlying `computeAuctionValuesForPool` function — this is exactly the kind
+of bug worth checking for if you ever compute values on a position subset
+elsewhere.
+
 ## Getting started
 
 ```bash
@@ -208,6 +241,12 @@ editable from the **Settings** page.
 - **The weekly edge thresholds are a starting heuristic**, not a validated
   betting model — tune `MIN_EDGE_ABSOLUTE`/`MIN_EDGE_PERCENT` in
   `src/lib/weeklyEdge.ts` to taste.
+- **The tier-break thresholds (`TIER_GAP_PERCENT`/`TIER_GAP_MIN_ABSOLUTE` in
+  `src/lib/tiers.ts`) are also a starting heuristic** — a 15%-or-$2 gap
+  triggers a new tier; adjust if your tiers feel too fine- or coarse-grained.
+- **DST/K sample rosters and kicker team assignments are a rough,
+  editable placeholder** — kickers change teams often; correct
+  `src/data/samplePlayers.ts` freely.
 - This tool is for decision support only — it is not gambling advice and
   isn't affiliated with any sportsbook. Betting real money carries real
   financial risk; bet within your means.
@@ -219,9 +258,12 @@ src/
   types.ts              Core data types + default league settings
   data/samplePlayers.ts Bundled fallback player roster (tier 3)
   lib/
-    fantasyPros.ts        FantasyPros named-panel client -- rank blending (draft)
-                            + weekly numeric projections (Weekly Props)
-    analystData.ts        3-tier analyst fallback chain (FantasyPros -> FFC -> sample)
+    fantasyPros.ts        FantasyPros named-panel client -- rank blending (draft,
+                            now 6 positions) + weekly numeric projections (Weekly Props)
+    analystData.ts        3-tier analyst fallback chain (FantasyPros -> FFC -> sample),
+                            QB/RB/WR/TE only
+    tiers.ts               Tier gap-detection (all 6 positions) + DST/K's own
+                             3-tier analyst-only fallback chain and scoped $ budget
     oddsApi.ts             The Odds API client -- season futures + weekly player props
     weeklyEdge.ts            Matches Vegas weekly lines vs analyst weekly projections
     nameMatch.ts             Shared fuzzy name-matching (players + analysts)

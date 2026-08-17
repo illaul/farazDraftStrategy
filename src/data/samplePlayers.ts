@@ -160,6 +160,80 @@ const TE: [string, string][] = [
   ["Pat Freiermuth", "PIT"],
 ];
 
+// Team defenses, one per team, roughly ordered by plausible fantasy value
+// (pass rush + turnover generation). Analyst-tier-only -- no Vegas signal
+// exists for DST, see vbd.ts / tiers.ts. Edit freely.
+const DST: [string, string][] = [
+  ["Denver Broncos", "DEN"],
+  ["Pittsburgh Steelers", "PIT"],
+  ["Baltimore Ravens", "BAL"],
+  ["Houston Texans", "HOU"],
+  ["Philadelphia Eagles", "PHI"],
+  ["San Francisco 49ers", "SF"],
+  ["Kansas City Chiefs", "KC"],
+  ["Buffalo Bills", "BUF"],
+  ["Minnesota Vikings", "MIN"],
+  ["Detroit Lions", "DET"],
+  ["Green Bay Packers", "GB"],
+  ["Los Angeles Chargers", "LAC"],
+  ["New York Jets", "NYJ"],
+  ["Cleveland Browns", "CLE"],
+  ["Indianapolis Colts", "IND"],
+  ["Seattle Seahawks", "SEA"],
+  ["Tampa Bay Buccaneers", "TB"],
+  ["Dallas Cowboys", "DAL"],
+  ["Arizona Cardinals", "ARI"],
+  ["New Orleans Saints", "NO"],
+  ["Cincinnati Bengals", "CIN"],
+  ["Miami Dolphins", "MIA"],
+  ["Chicago Bears", "CHI"],
+  ["Atlanta Falcons", "ATL"],
+  ["Washington Commanders", "WAS"],
+  ["Los Angeles Rams", "LAR"],
+  ["Jacksonville Jaguars", "JAX"],
+  ["New England Patriots", "NE"],
+  ["Las Vegas Raiders", "LV"],
+  ["Carolina Panthers", "CAR"],
+  ["New York Giants", "NYG"],
+  ["Tennessee Titans", "TEN"],
+];
+
+// One starting kicker per team. Analyst-tier-only, same caveat as DST.
+const K: [string, string][] = [
+  ["Chris Boswell", "PIT"],
+  ["Brandon Aubrey", "DAL"],
+  ["Jake Bates", "DET"],
+  ["Cameron Dicker", "LAC"],
+  ["Harrison Butker", "KC"],
+  ["Jake Elliott", "PHI"],
+  ["Younghoe Koo", "ATL"],
+  ["Ka'imi Fairbairn", "HOU"],
+  ["Wil Lutz", "DEN"],
+  ["Tyler Bass", "BUF"],
+  ["Joshua Karty", "LAR"],
+  ["Matt Gay", "WAS"],
+  ["Evan McPherson", "CIN"],
+  ["Chad Ryland", "ARI"],
+  ["Cairo Santos", "CHI"],
+  ["Blake Grupe", "NO"],
+  ["Jason Myers", "SEA"],
+  ["Greg Zuerlein", "NYJ"],
+  ["Will Reichard", "MIN"],
+  ["Dustin Hopkins", "CLE"],
+  ["Cam Little", "JAX"],
+  ["Daniel Carlson", "LV"],
+  ["Graham Gano", "NYG"],
+  ["Joey Slye", "TEN"],
+  ["Chase McLaughlin", "TB"],
+  ["Spencer Shrader", "IND"],
+  ["Jake Moody", "SF"],
+  ["Brandon McManus", "GB"],
+  ["Eddy Pineiro", "CAR"],
+  ["Riley Patterson", "MIA"],
+  ["Tyler Loop", "BAL"],
+  ["Andy Borregales", "NE"],
+];
+
 function toRaw(list: [string, string][], position: Position): RawPlayer[] {
   return list.map(([name, team]) => ({ name, team, position }));
 }
@@ -169,6 +243,8 @@ export const SAMPLE_PLAYERS_BY_POSITION: Record<Position, RawPlayer[]> = {
   RB: toRaw(RB, "RB"),
   WR: toRaw(WR, "WR"),
   TE: toRaw(TE, "TE"),
+  DST: toRaw(DST, "DST"),
+  K: toRaw(K, "K"),
 };
 
 export function sampleBye(index: number): number {

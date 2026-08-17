@@ -1,4 +1,8 @@
-export type Position = "QB" | "RB" | "WR" | "TE";
+/** DST and K are analyst-tier-only -- no Vegas comparison exists for them
+ * (see vbd.ts / tiers.ts), so they never enter the core Player pipeline used
+ * by the Draft Board's Edge View or Vegas Rank view, only the Tiers view. */
+export type Position = "QB" | "RB" | "WR" | "TE" | "DST" | "K";
+export type CorePosition = "QB" | "RB" | "WR" | "TE";
 
 export interface Player {
   id: string;

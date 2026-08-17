@@ -25,7 +25,12 @@ import { matchesPlayerName, normalizeName } from "./nameMatch";
  */
 
 const FANTASYPROS_BASE = "https://api.fantasypros.com/public/v2/json";
-const POSITIONS: Position[] = ["QB", "RB", "WR", "TE"];
+// Draft rankings cover all 6 fantasy positions -- DST/K get analyst-only
+// tiers (see tiers.ts), no Vegas comparison exists for them. Weekly numeric
+// projections stay scoped to the 4 skill positions the Weekly Props feature
+// actually compares against Vegas player props.
+const RANKING_POSITIONS: Position[] = ["QB", "RB", "WR", "TE", "DST", "K"];
+const PROJECTION_POSITIONS: Position[] = ["QB", "RB", "WR", "TE"];
 
 export const TARGET_ANALYSTS: { key: string; displayName: string }[] = [
   { key: "ratcliffe", displayName: "Jeff Ratcliffe" },
@@ -152,7 +157,7 @@ async function fetchPositionRankings(apiKey: string, position: Position): Promis
   return playersRaw.flatMap((row) => extractExpertBreakdown(row, position));
 }
 
-/** Fetches all 4 positions' rankings in parallel and keeps only rows
+/** Fetches all 6 positions' rankings in parallel and keeps only rows
  * belonging to the 3 target analysts. Never throws -- returns an
  * "unavailable" result with an error message on any failure. */
 export async function fetchFantasyProsAnalystRankings(apiKey: string): Promise<FantasyProsAnalystResult> {
@@ -160,7 +165,7 @@ export async function fetchFantasyProsAnalystRankings(apiKey: string): Promise<F
     return { rows: [], source: "unavailable", error: "No API key configured" };
   }
   try {
-    const results = await Promise.allSettled(POSITIONS.map((p) => fetchPositionRankings(apiKey, p)));
+    const results = await Promise.allSettled(RANKING_POSITIONS.map((p) => fetchPositionRankings(apiKey, p)));
     const rows = results
       .filter((r): r is PromiseFulfilledResult<ExpertPlayerRow[]> => r.status === "fulfilled")
       .flatMap((r) => r.value);
@@ -205,8 +210,9 @@ export function blendExpertRanks(
   weights: Record<string, number> = ANALYST_WEIGHTS,
 ): BlendedPlayerRank[] {
   const out: BlendedPlayerRank[] = [];
+  const positionsPresent = [...new Set(rows.map((r) => r.position))];
 
-  for (const position of POSITIONS) {
+  for (const position of positionsPresent) {
     const posRows = rows.filter((r) => r.position === position);
     if (posRows.length === 0) continue;
 
@@ -348,7 +354,7 @@ export async function fetchFantasyProsWeeklyProjections(
   }
   try {
     const results = await Promise.allSettled(
-      POSITIONS.map((p) => fetchPositionProjections(apiKey, p, week)),
+      PROJECTION_POSITIONS.map((p) => fetchPositionProjections(apiKey, p, week)),
     );
     const rawRows = results
       .filter((r): r is PromiseFulfilledResult<RawWeeklyRow[]> => r.status === "fulfilled")
