@@ -170,9 +170,9 @@ feeds the resulting rank into the same VBD function.
 `players` is the FULL rosterable universe for the league's cap — calling it
 on a small subset (like just 64 DST/K candidates) would wrongly let that
 subset absorb the *entire* $2,400 pool, since it never reaches the assumed
-180-slot cutoff on its own. `computeDstKAuctionValues` in `src/lib/tiers.ts`
+192-slot cutoff on its own. `computeDstKAuctionValues` in `src/lib/tiers.ts`
 scopes both the $ pool and the rosterable count down to DST/K's actual share
-of a roster (2 of ~15 slots, ≈$320 of the $2,400) before calling the same
+of a roster (2 of 16 slots, $300 of the $2,400) before calling the same
 underlying `computeAuctionValuesForPool` function — this is exactly the kind
 of bug worth checking for if you ever compute values on a position subset
 elsewhere.
@@ -202,9 +202,9 @@ npm run lint        # eslint
 ## League settings
 
 Defaults to a 12-team, $200-budget, half-PPR auction with a standard
-QB/RB/RB/WR/WR/TE/FLEX/DST/K + 6-bench roster (`src/types.ts`,
-`DEFAULT_LEAGUE_SETTINGS`). Team count, budget, and scoring format are
-editable from the **Settings** page.
+QB/RB/RB/WR/WR/TE/FLEX/DST/K (9 starters) + 7-bench roster -- 16 total
+roster spots per team (`src/types.ts`, `DEFAULT_LEAGUE_SETTINGS`). Team
+count, budget, and scoring format are editable from the **Settings** page.
 
 ## Known limitations / things to double check
 

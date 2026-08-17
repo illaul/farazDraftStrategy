@@ -100,6 +100,7 @@ export interface LeagueSettings {
   rosterSlots: Record<string, number>;
 }
 
+// 9 starters (QB/RB/RB/WR/WR/TE/FLEX/DST/K) + 7 bench = 16 total roster spots per team.
 export const DEFAULT_LEAGUE_SETTINGS: LeagueSettings = {
   teamCount: 12,
   auctionBudget: 200,
@@ -112,6 +113,6 @@ export const DEFAULT_LEAGUE_SETTINGS: LeagueSettings = {
     FLEX: 1,
     DST: 1,
     K: 1,
-    BENCH: 6,
+    BENCH: 7,
   },
 };

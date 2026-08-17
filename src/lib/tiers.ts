@@ -86,10 +86,10 @@ function slugId(name: string, position: string): string {
   return `${position}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 }
 
-/** DST/K only fill 2 of a team's ~15 roster slots -- using the FULL league
+/** DST/K only fill 2 of a team's 16 roster slots -- using the FULL league
  * budget/rosterable-count here (as computeAuctionValues does for the core
  * QB/RB/WR/TE pipeline) would wrongly let a ~64-player DST/K pool absorb
- * the entire league's $2,400, since it never reaches the assumed 180-slot
+ * the entire league's $2,400, since it never reaches the assumed 192-slot
  * "rosterable" cutoff on its own. Scope both the $ pool and the rosterable
  * count down to DST/K's actual share of a roster instead. */
 function computeDstKAuctionValues(raw: AuctionInput[], league: LeagueSettings): Map<string, number> {
