@@ -191,12 +191,15 @@ function DataStatusBanner({ data }: { data: DraftDataState }) {
     );
   }
   const parts: string[] = [];
-  if (data.analystSource === "sample") parts.push("Analyst data: bundled sample (live fetch failed)");
-  if (data.analystSource === "live") parts.push("Analyst data: live");
+  if (data.analystSource === "live-fantasypros") parts.push("Analyst data: FantasyPros named panel");
+  if (data.analystSource === "live-ffc") parts.push("Analyst data: Fantasy Football Calculator (fallback -- FantasyPros unavailable)");
+  if (data.analystSource === "sample") parts.push("Analyst data: bundled sample (all live sources failed)");
   if (data.vegasSource === "unavailable") parts.push("Vegas futures: unavailable");
   if (data.vegasSource === "live") parts.push("Vegas futures: live");
 
-  const hasIssue = data.analystSource === "sample" || data.vegasSource === "unavailable";
+  // Flag anything short of the named panel -- you're paying for FantasyPros
+  // specifically, so silently running on a fallback should be visible.
+  const hasIssue = data.analystSource !== "live-fantasypros" || data.vegasSource === "unavailable";
 
   return (
     <div

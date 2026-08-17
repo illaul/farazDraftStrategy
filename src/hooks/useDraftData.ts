@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DraftEdge, FuturesMarket, LeagueSettings, ManualLine, Player, VegasScoreBreakdown } from "../types";
-import { fetchAnalystPlayers } from "../lib/analystData";
+import { fetchAnalystPlayers, type AnalystSource } from "../lib/analystData";
 import { fetchVegasFutures } from "../lib/oddsApi";
 import { computeVegasScoring } from "../lib/scoring";
 import { loadManualLines } from "../lib/manualLines";
-import { getOddsApiKey } from "../lib/apiKey";
+import { getFantasyProsApiKey, getOddsApiKey } from "../lib/apiKey";
 import { loadLeagueSettings } from "../lib/leagueSettings";
 
 export interface DraftDataState {
   loading: boolean;
   players: Player[];
-  analystSource: "live" | "sample" | null;
+  analystSource: AnalystSource | null;
   analystError: string | null;
   futuresMarkets: FuturesMarket[];
   vegasSource: "live" | "unavailable" | null;
@@ -27,7 +27,7 @@ export function useDraftData(): DraftDataState {
   const [league] = useState<LeagueSettings>(() => loadLeagueSettings());
   const [loading, setLoading] = useState(true);
   const [players, setPlayers] = useState<Player[]>([]);
-  const [analystSource, setAnalystSource] = useState<"live" | "sample" | null>(null);
+  const [analystSource, setAnalystSource] = useState<AnalystSource | null>(null);
   const [analystError, setAnalystError] = useState<string | null>(null);
   const [futuresMarkets, setFuturesMarkets] = useState<FuturesMarket[]>([]);
   const [vegasSource, setVegasSource] = useState<"live" | "unavailable" | null>(null);
@@ -41,7 +41,7 @@ export function useDraftData(): DraftDataState {
 
     (async () => {
       const [analystResult, futuresResult] = await Promise.all([
-        fetchAnalystPlayers(league),
+        fetchAnalystPlayers(league, getFantasyProsApiKey()),
         fetchVegasFutures(getOddsApiKey()),
       ]);
       if (cancelled) return;

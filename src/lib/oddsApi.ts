@@ -1,4 +1,7 @@
 import type { FuturesMarket, FuturesOutcome, Position } from "../types";
+import { matchesPlayerName } from "./nameMatch";
+
+export { matchesPlayerName };
 
 /**
  * Live Vegas signal source: The Odds API (the-odds-api.com), using the
@@ -167,19 +170,4 @@ export async function fetchVegasFutures(apiKey: string): Promise<VegasFuturesRes
       sportsChecked: 0,
     };
   }
-}
-
-function normalizeName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[.'-]/g, "")
-    .replace(/\s+jr$|\s+sr$|\s+ii+$/i, "")
-    .trim();
-}
-
-/** Best-effort match of a futures outcome name to a player name. */
-export function matchesPlayerName(outcomeName: string, playerName: string): boolean {
-  const a = normalizeName(outcomeName);
-  const b = normalizeName(playerName);
-  return a === b || a.includes(b) || b.includes(a);
 }

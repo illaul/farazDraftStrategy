@@ -2,6 +2,7 @@
 
 interface ImportMetaEnv {
   readonly VITE_ODDS_API_KEY?: string;
+  readonly VITE_FANTASYPROS_API_KEY?: string;
 }
 
 interface ImportMeta {
