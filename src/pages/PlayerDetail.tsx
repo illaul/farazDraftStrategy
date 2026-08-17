@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import type { DraftDataState } from "../hooks/useDraftData";
 import { SignalBadge } from "../components/SignalBadge";
+import { AuctionValueSourceBadge } from "../components/AuctionValueSourceBadge";
 import { MANUAL_STAT_LABELS } from "../lib/manualLines";
 import { matchesPlayerName } from "../lib/oddsApi";
 
@@ -43,7 +45,11 @@ export function PlayerDetail({ data }: { data: DraftDataState }) {
 
         {edge && (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Tile label="Analyst $ Value" value={`$${edge.analystAuctionValue}`} />
+            <Tile
+              label="Analyst $ Value"
+              value={`$${edge.analystAuctionValue}`}
+              badge={<AuctionValueSourceBadge source={player.auctionValueSource} />}
+            />
             <Tile label="Vegas $ Value" value={`$${edge.vegasAuctionValue}`} />
             <Tile
               label="Dollar Edge"
@@ -134,12 +140,13 @@ export function PlayerDetail({ data }: { data: DraftDataState }) {
   );
 }
 
-function Tile({ label, value, accent }: { label: string; value: string; accent?: string }) {
+function Tile({ label, value, accent, badge }: { label: string; value: string; accent?: string; badge?: ReactNode }) {
   return (
     <div className="rounded-lg border border-vegas-border/70 bg-vegas-dark/40 p-3">
       <div className="text-xs uppercase tracking-wide text-[#898781]">{label}</div>
       <div className="mt-1 text-lg font-semibold tabular-nums" style={{ color: accent ?? "white" }}>
         {value}
+        {badge}
       </div>
     </div>
   );

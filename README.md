@@ -89,6 +89,44 @@ The **Settings** page and the draft board's status banner always show which
 tier is actually active — including an explicit warning whenever tier 1
 (the panel you're paying for) isn't the one in use.
 
+### Real vs. modeled auction $ values
+
+**Read this if the $ figures on the board look wrong.** None of the three
+analyst tiers above publish real auction prices directly — they supply a
+*rank*, which `src/lib/vbd.ts` then converts into a dollar figure using a
+value-based-drafting (VBD) model: rank → projected points via a hardcoded
+curve → value-over-replacement → proportional share of the $2,400 pool. That
+$ number is this app's own estimate, not a published market price, even when
+the rank underneath it is real.
+
+To fix that, `src/lib/auctionValues.ts` fetches real, crowd-sourced auction
+values from **[MyFantasyLeague's AAV export](https://api.myfantasyleague.com/)**
+— dollar figures aggregated from actual completed money-league auctions on
+MFL, free and keyless. For every player it can match by name, the real AAV
+figure **replaces** the modeled estimate; unmatched players keep the model as
+a clearly labeled fallback. Look for the small green **`real`** tag next to
+a dollar figure (Draft Board, Player Detail) — that's a real MFL price;
+untagged $ values are still this app's own model.
+
+The **Settings** page and the draft board's status banner show a running
+count — e.g. *"Real auction $: 118/150 players (MyFantasyLeague AAV)"* — so
+you can verify at a glance how much of the board is real vs. modeled. This
+is additive and never blocking: MFL being unreachable just means every
+player stays on the model, exactly like before this feature existed.
+
+> **The one real open risk with this integration, more than any other in
+> this app:** it's unconfirmed whether `api.myfantasyleague.com` sends CORS
+> headers permitting a browser-side `fetch()` at all (every other API this
+> app calls does, as far as could be observed). If real auction $ values
+> never show up (Settings always reads "unavailable"), **check your
+> browser's console for a CORS error first** — that's a different failure
+> mode than everything else in this app (which is either "unreachable" or
+> "wrong shape") and would mean this needs a small server-side proxy, not a
+> tweak to `auctionValues.ts`. The exact endpoint params (`PERIOD`, `FCOUNT`,
+> `IS_PPR` mapping) and response shape (id-keyed vs. name-keyed rows) are
+> also unverified guesses — same "add a candidate key" fix pattern as the
+> FantasyPros integration if the shape turns out different.
+
 ### Vegas signal
 
 | Signal | Source | Notes |
@@ -225,6 +263,12 @@ count, budget, and scoring format are editable from the **Settings** page.
 - **The 3-analyst panel won't cover every deep bench player.** A player none
   of Ratcliffe/Orginski/Miller ranked simply won't appear while tier 1 is
   active — same limitation the FFC tier already has for deep sleepers.
+- **The MyFantasyLeague real-$ overlay is unverified from this sandbox,
+  same as everything above — with one extra risk unique to it: unconfirmed
+  CORS support.** See the callout in "Real vs. modeled auction $ values." If
+  Settings always reads "Real auction $: unavailable," check the browser
+  console for a CORS error before assuming it's just an endpoint/shape
+  mismatch — that would need a proxy, not an edit to `auctionValues.ts`.
 - **The Odds API's NFL futures coverage varies by season stage.** Markets
   like "Most Receiving Yards" may not be posted yet in the early offseason;
   the app handles an empty result gracefully, but coverage will improve
@@ -264,6 +308,8 @@ src/
                             QB/RB/WR/TE only
     tiers.ts               Tier gap-detection (all 6 positions) + DST/K's own
                              3-tier analyst-only fallback chain and scoped $ budget
+    auctionValues.ts        Real auction $ overlay (MyFantasyLeague AAV) --
+                              replaces modeled $ with real crowd data when matched
     oddsApi.ts             The Odds API client -- season futures + weekly player props
     weeklyEdge.ts            Matches Vegas weekly lines vs analyst weekly projections
     nameMatch.ts             Shared fuzzy name-matching (players + analysts)
@@ -274,6 +320,6 @@ src/
   hooks/
     useDraftData.ts        Ties draft data sources + scoring together for the UI
     useWeeklyProps.ts       Ties weekly props + projections + edges together
-  components/             SignalBadge, EdgeBarChart
+  components/             SignalBadge, AuctionValueSourceBadge, EdgeBarChart
   pages/                  DraftBoard, PlayerDetail, WeeklyProps, ManualLines, Settings
 ```

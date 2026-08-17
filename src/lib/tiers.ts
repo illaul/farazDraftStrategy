@@ -118,6 +118,7 @@ function finalizeDstKPlayers(
     analystPositionRank: p.positionRank,
     analystOverallRank: overallRankById.get(p.id) ?? 999,
     analystAuctionValue: values.get(p.id) ?? 1,
+    auctionValueSource: "modeled",
     bye: p.bye,
     isLiveData,
   }));

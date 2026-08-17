@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { DraftDataState } from "../hooks/useDraftData";
 import type { Player, Position } from "../types";
 import { SignalBadge } from "../components/SignalBadge";
+import { AuctionValueSourceBadge } from "../components/AuctionValueSourceBadge";
 import { EdgeBarChart, type EdgeBarDatum } from "../components/EdgeBarChart";
 
 type SortKey = "dollarEdge" | "analystAuctionValue" | "vegasAuctionValue" | "rankGap" | "analystOverallRank";
@@ -167,7 +168,10 @@ function EdgeView({ data }: { data: DraftDataState }) {
                   </td>
                   <td className="px-3 py-2 text-[#c3c2b7]">{player.position}</td>
                   <td className="px-3 py-2 text-[#c3c2b7]">{player.team}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-[#c3c2b7]">${edge!.analystAuctionValue}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-[#c3c2b7]">
+                    ${edge!.analystAuctionValue}
+                    <AuctionValueSourceBadge source={player.auctionValueSource} />
+                  </td>
                   <td className="px-3 py-2 text-right tabular-nums text-[#c3c2b7]">${edge!.vegasAuctionValue}</td>
                   <td
                     className="px-3 py-2 text-right tabular-nums font-medium"
@@ -303,6 +307,7 @@ function TiersView({ data }: { data: DraftDataState }) {
                             <td className="px-3 py-1.5 text-[#c3c2b7]">{r.player.team}</td>
                             <td className="px-3 py-1.5 text-right tabular-nums text-vegas-gold font-semibold">
                               ${r.player.analystAuctionValue}
+                              <AuctionValueSourceBadge source={r.player.auctionValueSource} />
                             </td>
                             {r.vegasRank !== null && (
                               <>
@@ -446,9 +451,16 @@ function DataStatusBanner({ data }: { data: DraftDataState }) {
   if (data.analystSource === "sample") parts.push("Analyst data: bundled sample (all live sources failed)");
   if (data.vegasSource === "unavailable") parts.push("Vegas futures: unavailable");
   if (data.vegasSource === "live") parts.push("Vegas futures: live");
+  if (data.realValueSource === "live-mfl") {
+    parts.push(`Real auction $: ${data.realValueMatchCount}/${data.realValueTotalCount} players (MyFantasyLeague AAV)`);
+  } else if (data.realValueSource === "unavailable") {
+    parts.push("Real auction $: unavailable (using modeled estimates)");
+  }
 
   // Flag anything short of the named panel -- you're paying for FantasyPros
-  // specifically, so silently running on a fallback should be visible.
+  // specifically, so silently running on a fallback should be visible. Real
+  // auction $ is an enhancement layer, not added here -- its absence
+  // shouldn't make an otherwise-healthy board look broken.
   const hasIssue = data.analystSource !== "live-fantasypros" || data.vegasSource === "unavailable";
 
   return (

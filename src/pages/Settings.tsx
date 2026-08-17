@@ -181,6 +181,22 @@ export function Settings({ data }: { data: DraftDataState }) {
             <dt className="text-[#898781]">Futures markets fetched</dt>
             <dd>{data.futuresMarkets.length}</dd>
           </div>
+          <div className="flex justify-between gap-4">
+            <dt className="text-[#898781]">Real auction $ data</dt>
+            <dd className="text-right">
+              {data.realValueSource === "live-mfl"
+                ? `MyFantasyLeague AAV -- ${data.realValueMatchCount}/${data.realValueTotalCount} players matched`
+                : data.realValueSource === "unavailable"
+                  ? "Unavailable -- showing modeled estimates"
+                  : "loading..."}
+            </dd>
+          </div>
+          {data.realValueError && (
+            <div className="flex justify-between gap-4">
+              <dt className="text-[#898781]">Real auction $ error</dt>
+              <dd className="text-right text-[#f29a9a]">{data.realValueError}</dd>
+            </div>
+          )}
         </dl>
         <button
           onClick={data.refresh}

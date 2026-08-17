@@ -15,6 +15,12 @@ export interface Player {
   analystOverallRank: number;
   /** Consensus auction dollar value out of a $200 budget, 12-team half-PPR */
   analystAuctionValue: number;
+  /** "real-mfl" = analystAuctionValue is a real MyFantasyLeague crowd AAV
+   * figure (see src/lib/auctionValues.ts); "modeled" = this app's own VBD
+   * estimate (rank -> points -> $, see src/lib/vbd.ts). Always set --
+   * finalizePlayers/finalizeDstKPlayers default every player to "modeled"
+   * at construction; the real-$ overlay flips it for matched players. */
+  auctionValueSource: "real-mfl" | "modeled";
   bye: number;
   /** true if this row came from a live API call, false if bundled sample data */
   isLiveData: boolean;

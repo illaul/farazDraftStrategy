@@ -4,6 +4,7 @@ import { fetchAnalystPlayers, type AnalystSource } from "../lib/analystData";
 import { fetchVegasFutures } from "../lib/oddsApi";
 import { computeVegasScoring } from "../lib/scoring";
 import { computeTiers, fetchDstKPlayers } from "../lib/tiers";
+import { fetchRealAuctionValues, overlayRealAuctionValues } from "../lib/auctionValues";
 import { loadManualLines } from "../lib/manualLines";
 import { getFantasyProsApiKey, getOddsApiKey } from "../lib/apiKey";
 import { loadLeagueSettings } from "../lib/leagueSettings";
@@ -29,6 +30,15 @@ export interface DraftDataState {
    * QB/RB/WR/TE from `players`, DST/K from `dstKPlayers`. */
   tierByPlayer: Map<string, number>;
 
+  /** Real auction $ overlay (MyFantasyLeague AAV) -- an enhancement layer on
+   * top of whichever source ranked players; see auctionValues.ts. Absence
+   * never blocks anything, it just means every player stays on the app's
+   * own modeled $ estimate (Player.auctionValueSource === "modeled"). */
+  realValueSource: "live-mfl" | "unavailable" | null;
+  realValueError: string | null;
+  realValueMatchCount: number;
+  realValueTotalCount: number;
+
   league: LeagueSettings;
   refresh: () => void;
   refreshManualLines: () => void;
@@ -47,6 +57,10 @@ export function useDraftData(): DraftDataState {
   const [dstKPlayers, setDstKPlayers] = useState<Player[]>([]);
   const [dstKSource, setDstKSource] = useState<AnalystSource | null>(null);
   const [dstKError, setDstKError] = useState<string | null>(null);
+  const [realValueSource, setRealValueSource] = useState<"live-mfl" | "unavailable" | null>(null);
+  const [realValueError, setRealValueError] = useState<string | null>(null);
+  const [realValueMatchCount, setRealValueMatchCount] = useState(0);
+  const [realValueTotalCount, setRealValueTotalCount] = useState(0);
   const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
@@ -54,14 +68,24 @@ export function useDraftData(): DraftDataState {
     setLoading(true);
 
     (async () => {
-      const [analystResult, futuresResult, dstKResult] = await Promise.all([
+      const [realResult, analystResult, futuresResult, dstKResult] = await Promise.all([
+        fetchRealAuctionValues(league),
         fetchAnalystPlayers(league, getFantasyProsApiKey()),
         fetchVegasFutures(getOddsApiKey()),
         fetchDstKPlayers(getFantasyProsApiKey(), league),
       ]);
       if (cancelled) return;
 
-      setPlayers(analystResult.players);
+      const { players: overlaidPlayers, matchedCount: coreMatched } = overlayRealAuctionValues(
+        analystResult.players,
+        realResult.rows,
+      );
+      const { players: overlaidDstK, matchedCount: dstKMatched } = overlayRealAuctionValues(
+        dstKResult.players,
+        realResult.rows,
+      );
+
+      setPlayers(overlaidPlayers);
       setAnalystSource(analystResult.source);
       setAnalystError(analystResult.error ?? null);
 
@@ -69,9 +93,14 @@ export function useDraftData(): DraftDataState {
       setVegasSource(futuresResult.source);
       setVegasError(futuresResult.error ?? null);
 
-      setDstKPlayers(dstKResult.players);
+      setDstKPlayers(overlaidDstK);
       setDstKSource(dstKResult.source);
       setDstKError(dstKResult.error ?? null);
+
+      setRealValueSource(realResult.source);
+      setRealValueError(realResult.error ?? null);
+      setRealValueMatchCount(coreMatched + dstKMatched);
+      setRealValueTotalCount(overlaidPlayers.length + overlaidDstK.length);
 
       setLoading(false);
     })();
@@ -113,6 +142,10 @@ export function useDraftData(): DraftDataState {
     dstKSource,
     dstKError,
     tierByPlayer,
+    realValueSource,
+    realValueError,
+    realValueMatchCount,
+    realValueTotalCount,
     league,
     refresh,
     refreshManualLines,
